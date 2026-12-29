@@ -4,11 +4,12 @@
 $id: http://devicetree.org/schemas/media/i2c/galaxycore,gc02m1.yaml#
 $schema: http://devicetree.org/meta-schemas/core.yaml#
 
-title: GalaxyCore GC02M1 Image Sensor
+title: GalaxyCore GC02M1/GC02M1B Image Sensor
 
 description:
-  GalaxyCore GC02M1 is a 2MP image sensor with a single-lane MIPI CSI-2
-  interface and a CCI (I2C compatible) control bus.
+  GalaxyCore GC02M1 and GC02M1B are 2MP image sensors with a single-lane
+  MIPI CSI-2 interface and a CCI (I2C compatible) control bus.  GC02M1 is
+  a color Bayer sensor, while GC02M1B is its monochrome variant.
 
 maintainers:
   - Stanislav Zaikin <zstaseg@gmail.com>
@@ -18,7 +19,9 @@ allOf:
 
 properties:
   compatible:
-    const: galaxycore,gc02m1
+    enum:
+      - galaxycore,gc02m1
+      - galaxycore,gc02m1b
 
   reg:
     maxItems: 1
