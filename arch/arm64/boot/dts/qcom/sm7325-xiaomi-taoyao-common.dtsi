@@ -1638,7 +1638,7 @@
 			camera_s5khm2_ep: endpoint {
 				data-lanes = <1 2 3>;
 				bus-type = <MEDIA_BUS_TYPE_CSI2_CPHY>;
-				link-frequencies = /bits/ 64 <1004800000>;
+				link-frequencies = /bits/ 64 <899200000 1004800000>;
 				remote-endpoint = <&csiphy1_ep>;
 			};
 		};
