@@ -1601,7 +1601,9 @@
 		pinctrl-names = "default";
 
 		orientation = <0>;
-		rotation = <270>;
+		rotation = <90>;
+
+		lens-focus = <&dw9714_front>;
 
 		port {
 			camera_s5kgd2_ep: endpoint {
@@ -1610,6 +1612,13 @@
 				remote-endpoint = <&csiphy0_ep>;
 			};
 		};
+	};
+
+	dw9714_front: camera-lens@c {
+		compatible = "dongwoon,dw9714";
+		reg = <0x0c>;
+
+		vcc-supply = <&vreg_l6c_2p96>;
 	};
 };
 
@@ -1632,7 +1641,9 @@
 		pinctrl-names = "default";
 
 		orientation = <1>;
-		rotation = <90>;
+		rotation = <270>;
+
+		lens-focus = <&dw9800_wide>;
 
 		port {
 			camera_s5khm2_ep: endpoint {
@@ -1642,6 +1653,16 @@
 				remote-endpoint = <&csiphy1_ep>;
 			};
 		};
+	};
+
+	dw9800_wide: camera-lens@c {
+		compatible = "dongwoon,dw9800k";
+		reg = <0x0c>;
+
+		vdd-supply = <&vreg_l9c_2p96>;
+
+		dongwoon,sac-mode = <2>;
+		dongwoon,vcm-prescale = <0x7a>;
 	};
 };
 
@@ -1666,7 +1687,7 @@
 		pinctrl-names = "default";
 
 		orientation = <1>;
-		rotation = <90>;
+		rotation = <270>;
 
 		port {
 			camera_gc02m1_ep: endpoint {
