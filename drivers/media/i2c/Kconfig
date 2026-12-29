@@ -858,6 +858,16 @@ config VIDEO_S5KGD2
 	  To compile this driver as a module, choose M here: the
 	  module will be called s5kgd2.
 
+config VIDEO_S5KHM2
+	tristate "Samsung S5KHM2 sensor support"
+	select V4L2_CCI_I2C
+	help
+	  This is a V4L2 sensor driver for Samsung S5KHM2 108MP raw
+	  camera sensor.
+
+	  To compile this driver as a module, choose M here: the
+	  module will be called s5khm2.
+
 config VIDEO_S5KJN1
 	tristate "Samsung S5KJN1 sensor support"
 	select V4L2_CCI_I2C

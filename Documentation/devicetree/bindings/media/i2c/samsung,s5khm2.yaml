@@ -8,7 +8,7 @@ title: Samsung S5KHM2 Image Sensor
 
 description:
   Samsung S5KHM2 (ISOCELL HM2) is a 108MP image sensor. The sensor is
-  controlled over I2C and outputs RAW10 over a 4-lane MIPI D-PHY interface.
+  controlled over I2C and outputs RAW10 over a 3-lane MIPI C-PHY interface.
 
 maintainers:
   - Stanislav Zaikin <zstaseg@gmail.com>
@@ -53,16 +53,19 @@ properties:
         unevaluatedProperties: false
 
         properties:
+          bus-type:
+            const: 1
+
           data-lanes:
             items:
               - const: 1
               - const: 2
               - const: 3
-              - const: 4
 
           link-frequencies: true
 
         required:
+          - bus-type
           - data-lanes
           - link-frequencies
 
@@ -84,6 +87,7 @@ unevaluatedProperties: false
 examples:
   - |
       #include <dt-bindings/gpio/gpio.h>
+      #include <dt-bindings/media/video-interfaces.h>
 
       i2c {
           #address-cells = <1>;
@@ -106,8 +110,9 @@ examples:
 
               port {
                   endpoint {
-                      data-lanes = <1 2 3 4>;
-                      link-frequencies = /bits/ 64 <1875000000>;
+                      bus-type = <MEDIA_BUS_TYPE_CSI2_CPHY>;
+                      data-lanes = <1 2 3>;
+                      link-frequencies = /bits/ 64 <1004800000>;
                       remote-endpoint = <&csiphy1_ep>;
                   };
               };
