@@ -27,6 +27,9 @@ properties:
   vcc-supply:
     description: VDD power supply
 
+  vio-supply:
+    description: I/O power supply
+
 required:
   - compatible
   - reg
