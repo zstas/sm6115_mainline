@@ -819,7 +819,20 @@ static const struct v4l2_subdev_ops s5kgd2_subdev_ops = {
 	.pad = &s5kgd2_pad_ops,
 };
 
+static int s5kgd2_open(struct v4l2_subdev *sd, struct v4l2_subdev_fh *fh)
+{
+	return pm_runtime_resume_and_get(sd->dev);
+}
+
+static int s5kgd2_close(struct v4l2_subdev *sd, struct v4l2_subdev_fh *fh)
+{
+	pm_runtime_put_autosuspend(sd->dev);
+	return 0;
+}
+
 static const struct v4l2_subdev_internal_ops s5kgd2_internal_ops = {
+	.open = s5kgd2_open,
+	.close = s5kgd2_close,
 	.init_state = s5kgd2_init_state,
 };
 
