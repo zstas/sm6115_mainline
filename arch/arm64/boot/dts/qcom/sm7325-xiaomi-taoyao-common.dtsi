@@ -1619,6 +1619,7 @@
 		reg = <0x0c>;
 
 		vcc-supply = <&vreg_l6c_2p96>;
+		vio-supply = <&vreg_l5i>;
 	};
 };
 
@@ -1660,6 +1661,7 @@
 		reg = <0x0c>;
 
 		vdd-supply = <&vreg_l9c_2p96>;
+		vio-supply = <&vreg_l5i>;
 
 		dongwoon,sac-mode = <2>;
 		dongwoon,vcm-prescale = <0x7a>;
