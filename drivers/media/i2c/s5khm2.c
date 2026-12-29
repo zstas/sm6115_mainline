@@ -3,13 +3,14 @@
  * Samsung S5KHM2 108 MP 10-bit RAW MIPI CSI-2 sensor driver
  *
  * The sensor is controlled through a 16-bit address/data CCI interface.
- * Only the full 12000x9000 RAW10 mode is supported, output over a 3-lane
- * MIPI C-PHY link.
+ * It supports the 4000x3000 3x3-binned RAW10 mode and the full 12000x9000
+ * RAW10 mode, output over a 3-lane MIPI C-PHY link.
  *
  * Register tables are extracted from the taoyao vendor sensor module
  * (com.qti.sensormodule.taoyao_ofilm_s5khm2_wide.bin). The vendor module
- * describes a 19.2 MHz MCLK, 3-lane C-PHY operation and an OP PLL setting
- * of 1004.8 MHz for the full-resolution mode.
+ * describes a 19.2 MHz MCLK, 3-lane C-PHY operation and OP PLL settings
+ * giving 899.2 MHz for the binned mode and 1004.8 MHz for the full-
+ * resolution mode.
  */
 
 #include <linux/clk.h>
@@ -29,7 +30,8 @@
 
 #include "s5khm2-regs.h"
 
-#define S5KHM2_LINK_FREQ		1004800000LL
+#define S5KHM2_LINK_FREQ_BINNED		899200000LL
+#define S5KHM2_LINK_FREQ_FULL		1004800000LL
 #define S5KHM2_MCLK_FREQ		19200000
 #define S5KHM2_DATA_LANES		3
 #define S5KHM2_CPHY_CONST		7
@@ -67,7 +69,8 @@
 #define S5KHM2_NUM_SUPPLIES		3
 
 static const s64 s5khm2_link_freqs[] = {
-	S5KHM2_LINK_FREQ,
+	S5KHM2_LINK_FREQ_BINNED,
+	S5KHM2_LINK_FREQ_FULL,
 };
 
 static const char * const s5khm2_supply_names[S5KHM2_NUM_SUPPLIES] = {
@@ -89,14 +92,29 @@ struct s5khm2_mode {
 	u32 height;
 	u32 hts;
 	u32 vts;
+	u32 link_freq_index;
+	const struct cci_reg_sequence *regs;
+	unsigned int num_regs;
 };
 
 static const struct s5khm2_mode s5khm2_modes[] = {
+	{
+		.width = 4000,
+		.height = 3000,
+		.hts = 14672,
+		.vts = 3632,
+		.link_freq_index = 0,
+		.regs = s5khm2_binned_regs,
+		.num_regs = ARRAY_SIZE(s5khm2_binned_regs),
+	},
 	{
 		.width = S5KHM2_NATIVE_WIDTH,
 		.height = S5KHM2_NATIVE_HEIGHT,
 		.hts = 16632,
 		.vts = 9620,
+		.link_freq_index = 1,
+		.regs = s5khm2_full_regs,
+		.num_regs = ARRAY_SIZE(s5khm2_full_regs),
 	},
 };
 
@@ -112,6 +130,7 @@ struct s5khm2 {
 	struct media_pad pad;
 	struct v4l2_ctrl_handler ctrl_handler;
 	struct v4l2_ctrl *link_freq;
+	struct v4l2_ctrl *pixel_rate;
 	struct v4l2_ctrl *hblank;
 	struct v4l2_ctrl *vblank;
 	struct v4l2_ctrl *exposure;
@@ -165,11 +184,8 @@ static int s5khm2_write_init(struct s5khm2 *s5khm2)
 static int s5khm2_write_mode(struct s5khm2 *s5khm2,
 			     const struct s5khm2_mode *mode)
 {
-	if (mode != &s5khm2_modes[0])
-		return -EINVAL;
-
-	return cci_multi_reg_write(s5khm2->regmap, s5khm2_mode0_regs,
-				   ARRAY_SIZE(s5khm2_mode0_regs), NULL);
+	return cci_multi_reg_write(s5khm2->regmap, mode->regs,
+				   mode->num_regs, NULL);
 }
 
 static int s5khm2_power_on(struct device *dev)
@@ -394,9 +410,9 @@ static int s5khm2_init_controls(struct s5khm2 *s5khm2)
 				       ARRAY_SIZE(s5khm2_link_freqs) - 1, 0,
 				       s5khm2_link_freqs);
 
-	pixel_rate = s5khm2_to_pixel_rate(0);
-	v4l2_ctrl_new_std(hdlr, NULL, V4L2_CID_PIXEL_RATE, 0, pixel_rate, 1,
-			  pixel_rate);
+	pixel_rate = s5khm2_to_pixel_rate(mode->link_freq_index);
+	s5khm2->pixel_rate = v4l2_ctrl_new_std(hdlr, NULL, V4L2_CID_PIXEL_RATE,
+					      0, pixel_rate, 1, pixel_rate);
 
 	hblank = mode->hts - mode->width;
 	s5khm2->hblank = v4l2_ctrl_new_std(hdlr, NULL, V4L2_CID_HBLANK,
@@ -562,7 +578,37 @@ static int s5khm2_set_fmt(struct v4l2_subdev *sd,
 			  struct v4l2_subdev_state *state,
 			  struct v4l2_subdev_format *fmt)
 {
+	struct s5khm2 *s5khm2 = to_s5khm2(sd);
 	const struct s5khm2_mode *mode = &s5khm2_modes[0];
+	unsigned int i;
+
+	for (i = 0; i < ARRAY_SIZE(s5khm2_modes); i++) {
+		if (fmt->format.width == s5khm2_modes[i].width &&
+		    fmt->format.height == s5khm2_modes[i].height) {
+			mode = &s5khm2_modes[i];
+			break;
+		}
+	}
+
+	if (fmt->which == V4L2_SUBDEV_FORMAT_ACTIVE) {
+		s64 pixel_rate = s5khm2_to_pixel_rate(mode->link_freq_index);
+		s64 hblank = mode->hts - mode->width;
+		s64 vblank_min = mode->vts - mode->height;
+		s64 exp_max = mode->vts - S5KHM2_EXPOSURE_MARGIN;
+
+		s5khm2->mode = mode;
+		__v4l2_ctrl_s_ctrl(s5khm2->link_freq, mode->link_freq_index);
+		__v4l2_ctrl_modify_range(s5khm2->pixel_rate, 0, pixel_rate, 1,
+					 pixel_rate);
+		__v4l2_ctrl_modify_range(s5khm2->hblank, hblank, hblank, 1,
+					 hblank);
+		__v4l2_ctrl_modify_range(s5khm2->vblank, vblank_min,
+					 S5KHM2_VTS_MAX - mode->height, 1,
+					 vblank_min);
+		__v4l2_ctrl_modify_range(s5khm2->exposure,
+					 S5KHM2_EXPOSURE_MIN, exp_max, 1,
+					 S5KHM2_EXPOSURE_DEFAULT);
+	}
 
 	s5khm2_fill_format(mode, &fmt->format);
 	*v4l2_subdev_state_get_format(state, 0) = fmt->format;
